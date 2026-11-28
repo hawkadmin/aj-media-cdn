@@ -17,6 +17,7 @@ jobs:
           mkdir -p media
           while read -r url name; do
             [ -z "$url" ] && continue
+            mkdir -p "$(dirname "media/$name")"
             if [ -f "media/$name" ]; then echo "уже есть: $name"; continue; fi
             curl -sSL --retry 3 --max-time 300 -o "media/$name" "$url" || { echo "ОШИБКА: $name"; rm -f "media/$name"; continue; }
             size=$(stat -c%s "media/$name")
