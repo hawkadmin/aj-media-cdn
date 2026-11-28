@@ -1,0 +1,32 @@
+name: Забрать файлы с сайта в CDN
+on:
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: "Файл со списком: адрес и имя файла в строке"
+        required: true
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать
+        run: |
+          mkdir -p media
+          while read -r url name; do
+            [ -z "$url" ] && continue
+            if [ -f "media/$name" ]; then echo "уже есть: $name"; continue; fi
+            curl -sSL --retry 3 --max-time 300 -o "media/$name" "$url" || { echo "ОШИБКА: $name"; rm -f "media/$name"; continue; }
+            size=$(stat -c%s "media/$name")
+            if [ "$size" -gt 20000000 ]; then echo "больше 20 МБ, пропускаю: $name ($size)"; rm -f "media/$name"; fi
+            echo "$name $size"
+          done < "${{ github.event.inputs.manifest }}"
+      - name: Записать в репозиторий
+        run: |
+          git config user.name "aj-media-cdn"
+          git config user.email "noreply@github.com"
+          git add -A media
+          git diff --cached --quiet || git commit -m "Файлы с сайта для раздачи через CDN"
+          git push
